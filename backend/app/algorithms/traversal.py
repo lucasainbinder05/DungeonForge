@@ -66,3 +66,27 @@ def connected_components(dungeon: Dungeon) -> list[set[int]]:
         if room not in seen:
             components.append(set(_bfs(dungeon, room, seen)))
     return components
+
+
+def shortest_path_distances(
+    dungeon: Dungeon,
+    start: int
+) -> dict[int, int]:
+    """Calculate shortest-path distances from a starting room using BFS."""
+
+    if start not in dungeon.adjacency:
+        raise ValueError(f"Room {start} does not exist")
+
+    distances = {start:0}
+    queue = deque([start])
+
+    while queue:
+        current = queue.popleft()
+
+        for neighbor in dungeon.get_neighbors(current):
+            if neighbor not in distances:
+                distances[neighbor] = distances[current] + 1
+                queue.append(neighbor)
+    
+    return distances
+
