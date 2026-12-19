@@ -57,9 +57,26 @@ class Dungeon:
 
     def hallway_count(self) -> int:
         """Returns the total number of hallways in the dungeon"""
-        
+
         count = 0
         for room_id in self.adjacency:
             count += self.get_degree(room_id)
         
         return count // 2
+
+    def remove_hallway(self, room_a: int, room_b: int) -> None:
+        """Remove an existing hallway between two rooms"""
+
+        if room_a not in self.adjacency:
+            raise ValueError(f"Room {room_a} does not exist")
+
+        if room_b not in self.adjacency:
+            raise ValueError(f"Room {room_b} does not exist")
+        
+        if room_b not in self.adjacency[room_a]:
+            raise ValueError(
+                f"No hallway exists between the two rooms"
+            )
+        
+        self.adjacency[room_a].remove(room_b)
+        self.adjacency[room_b].remove(room_a)
