@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from random import Random
 
 from app.algorithms.backtracking import SearchBudgetExceeded, solve_dead_ends
@@ -8,6 +8,7 @@ from app.algorithms.relaxation import RelaxationLevel
 from app.generators.spanning_tree import generate_spanning_tree
 from app.models.dungeon import Dungeon
 from app.models.search_stats import SearchStats
+from app.algorithms.optional_hallways import add_optional_hallways
 
 @dataclass
 class GenerationResult:
@@ -17,6 +18,7 @@ class GenerationResult:
     parents: dict[int, int | None]
     seed: int
     attempts: list[SearchStats]
+    optional_hallways: list[tuple[int, int]] = field(default_factory=list)
 
     @property
     def attempt_count(self) -> int:
@@ -36,6 +38,10 @@ class GenerationResult:
         return sum(
             attempt.nodes_visited for attempt in self.attempts
         )
+    @property
+    def cycle_count(self) -> int:
+        """Return the number of independent cycles in the dungeon."""
+        return (self.dungeon.hallway_count() - self.dungeon.room_count() + 1)
 
 
 class GenerationFailed(RuntimeError):
@@ -49,6 +55,7 @@ def generate_dungeon(
     seed: int | None = None,
     *,
     max_degree: int = 4,
+    hallway_probability: float = 0.0,
     level: RelaxationLevel = RelaxationLevel.RELAXED,
     max_attempts: int = 25,
     max_nodes: int = 1000,
@@ -58,6 +65,13 @@ def generate_dungeon(
         raise ValueError("Need 2+ rooms, 1+ attempts and degree cap 2–4")
     if seed is not None and (type(seed) is not int or seed < 0):
         raise ValueError("Seed must be a nonnegative integer")
+    if(
+        type(hallway_probability) not in (int, float)
+        or not 0 <= hallway_probability <= 1
+    ):
+        raise ValueError(
+            "hallway_probability must be a number between 0 and 1"
+        )
 
     retries = Random(seed)
     attempts = []
@@ -79,7 +93,24 @@ def generate_dungeon(
             continue
 
         if solved:
-            return GenerationResult(tree, start, end, parents, current, attempts)
+            added = add_optional_hallways(
+                tree,
+                parents,
+                end,
+                max_degree,
+                hallway_probability,
+                Random(f"optional:{current}")
+            )
+
+            return GenerationResult(
+                tree,
+                start,
+                end,
+                parents,
+                current,
+                attempts,
+                added
+            )
 
     raise GenerationFailed(attempts)
 
