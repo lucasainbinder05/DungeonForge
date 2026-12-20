@@ -9,6 +9,7 @@ from app.generators.spanning_tree import generate_spanning_tree
 from app.models.dungeon import Dungeon
 from app.models.search_stats import SearchStats
 from app.algorithms.optional_hallways import add_optional_hallways
+from app.algorithms.validation import validate_dungeon
 
 @dataclass
 class GenerationResult:
@@ -92,25 +93,36 @@ def generate_dungeon(
         except SearchBudgetExceeded:
             continue
 
-        if solved:
-            added = add_optional_hallways(
-                tree,
-                parents,
-                end,
-                max_degree,
-                hallway_probability,
-                Random(f"optional:{current}")
-            )
+        if not solved:
+            continue
 
-            return GenerationResult(
-                tree,
-                start,
-                end,
-                parents,
-                current,
-                attempts,
-                added
-            )
+        added = add_optional_hallways(
+            tree,
+            parents,
+            end,
+            max_degree,
+            hallway_probability,
+            Random(f"optional:{current}")
+        )
+
+        validate_dungeon(
+            tree,
+            start,
+            end,
+            parents,
+            expected_rooms=n,
+            max_degree=max_degree
+        )
+
+        return GenerationResult(
+            tree,
+            start,
+            end,
+            parents,
+            current,
+            attempts,
+            added
+        )
 
     raise GenerationFailed(attempts)
 
