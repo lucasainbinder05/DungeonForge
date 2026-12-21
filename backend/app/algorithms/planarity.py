@@ -31,17 +31,57 @@ def preserves_planarity(
     room_a: int,
     room_b: int
 ) -> bool:
-    """Determine whether a proposed hallway preserves planarity"""
+    """
+    Determine whether a proposed hallway preserves planarity
+    using iterative low-degree vertex reduction.
+    """
 
-    if room_a not in dungeon.adjacency:
-        raise ValueError(f"Room {room_a} does not exist")
-    
-    if room_b not in dungeon.adjacency:
-        raise ValueError(f"Room {room_b} does not exist")
+    for room in (room_a, room_b):
+        if room not in dungeon.adjacency:
+            raise ValueError(f"Room {room} does not exist")
 
-    graph = to_networkx(dungeon)
+    # Work on an independent adjacency dictionary.
+    adj = {
+        v: neighbors.copy()
+        for v, neighbors in dungeon.adjacency.items()
+    }
 
-    graph.add_edge(room_a, room_b)
+    # Simulate the proposed hallway.
+    if room_a != room_b:
+        adj[room_a].add(room_b)
+        adj[room_b].add(room_a)
 
-    planar, _ = nx.check_planarity(graph)
-    return planar
+    # Identify initially reducible vertices.
+    pending = {
+        v for v in adj
+        if len(adj[v]) <= 2
+    }
+
+    while pending:
+
+        v = pending.pop()
+        neighbors = adj.pop(v)
+
+        # Remove incident edges.
+        for u in neighbors:
+            adj[u].remove(v)
+
+        # Suppress degree-two vertices.
+        if len(neighbors) == 2:
+            a, b = neighbors
+
+            adj[a].add(b)
+            adj[b].add(a)
+
+        # Reconsider affected vertices.
+        for u in neighbors:
+            if len(adj[u]) <= 2:
+                pending.add(u)
+
+    # Every simple graph with fewer than five
+    # vertices is planar.
+    if len(adj) < 5:
+        return True
+
+    # Perform the full check on the reduced graph.
+    return nx.check_planarity(nx.Graph(adj))[0]
