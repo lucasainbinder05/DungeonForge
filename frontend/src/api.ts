@@ -1,8 +1,21 @@
+export type RoomRole =
+  | 'entrance'
+  | 'mob'
+  | 'elite'
+  | 'key_mob'
+  | 'locked_reward'
+  | 'boss'
+  | 'merchant'
+  | 'rest'
+  | 'treasure'
+  | 'upgrade'
+
 export type Settings = {
   rooms: number
   seed: number | null
   max_degree: number
   hallway_probability: number
+  difficulty: 'easy' | 'normal' | 'hard'
   level: 'strict' | 'extended' | 'relaxed'
 }
 
@@ -15,6 +28,9 @@ export type Dungeon = {
   shortest_path: number[]
   metrics: { cycles: number; final_steps: number; optional_edges: number }
   attempts: number
+  difficulty: Settings['difficulty']
+  room_roles: Record<number, RoomRole>
+  key_pairs: Record<number, number>
   positions: Record<number, [number, number]>
 }
 
@@ -43,6 +59,7 @@ export async function generate(settings: Settings, signal: AbortSignal): Promise
   ) {
     throw new Error('Unexpected response from the dungeon API.')
   }
-  if (!body.positions) throw new Error('Rebuild the Docker API to enable the new map layout.')
+  if (!body.positions || !body.room_roles || !body.key_pairs)
+    throw new Error('Rebuild the Docker API to enable the new map layout.')
   return body
 }

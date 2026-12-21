@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  DoorOpen,
+  Swords,
+  ShieldAlert,
+  KeyRound,
+  LockKeyhole,
+  Skull,
+  Store,
+  Tent,
+  Gem,
+  Hammer,
   Boxes,
   Castle,
   ChevronDown,
@@ -20,20 +30,35 @@ import {
 } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/latin-500.css'
-import { generate, type Settings, type Dungeon } from './api'
+import { generate, type Settings, type Dungeon, type RoomRole } from './api'
 import { layout, W, H } from './layout'
 import './styles.css'
+import './room-roles.css'
 
 const initial: Settings = {
   rooms: 30,
   seed: 13,
   max_degree: 4,
   hallway_probability: 0.25,
+  difficulty: 'normal',
   level: 'relaxed',
 }
 const key = (a: number, b: number) => (a < b ? a + ':' + b : b + ':' + a)
 
-function MapView({ d, show }: { d: Dungeon; show: boolean }) {
+const symbols = {
+  entrance: [DoorOpen, 'Entrance', '#55eab1'],
+  mob: [Swords, 'Mob', '#c6d9ed'],
+  elite: [ShieldAlert, 'Elite', '#fc98bd'],
+  key_mob: [KeyRound, 'Key mob', '#ffd075'],
+  locked_reward: [LockKeyhole, 'Locked reward', '#ffd075'],
+  merchant: [Store, 'Merchant', '#70dbff'],
+  rest: [Tent, 'Rest', '#88e7ae'],
+  treasure: [Gem, 'Treasure', '#c7a1ff'],
+  upgrade: [Hammer, 'Upgrade', '#8dbaff'],
+  boss: [Skull, 'Boss / exit', '#ff867d'],
+} as const satisfies Record<RoomRole, readonly [typeof DoorOpen, string, string]>
+
+function MapView({ d, show, icons }: { d: Dungeon; show: boolean; icons: boolean }) {
   const { pos, widths } = useMemo(() => layout(d), [d])
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
@@ -93,6 +118,14 @@ function MapView({ d, show }: { d: Dungeon; show: boolean }) {
           })}
           {d.rooms.map((id) => {
             const p = pos.get(id)!
+            const [Icon, label, color] = symbols[d.room_roles[id]]
+            const source = Object.keys(d.key_pairs).find((k) => d.key_pairs[Number(k)] === id)
+            const pairing =
+              d.key_pairs[id] !== undefined
+                ? ' · Unlocks room ' + d.key_pairs[id]
+                : source
+                  ? ' · Key in room ' + source
+                  : ''
             const type =
               id === d.entrance
                 ? 'start'
@@ -108,7 +141,8 @@ function MapView({ d, show }: { d: Dungeon; show: boolean }) {
                 className={'node ' + type}
               >
                 <title>
-                  Room {id} · {d.hallways.filter((e) => e.includes(id)).length} hallways
+                  Room {id} · {label}
+                  {pairing} · {d.hallways.filter((e) => e.includes(id)).length} hallways
                 </title>
                 <rect
                   x={-18}
@@ -128,9 +162,18 @@ function MapView({ d, show }: { d: Dungeon; show: boolean }) {
                   stroke="currentColor"
                   strokeWidth="1.8"
                 />
-                <text textAnchor="middle" y="5">
-                  {id}
-                </text>
+                {icons ? (
+                  <Icon
+                    x={-10}
+                    y={-10}
+                    size={20}
+                    color={type === 'start' || type === 'exit' ? '#0b1924' : color}
+                  />
+                ) : (
+                  <text textAnchor="middle" y="5">
+                    {id}
+                  </text>
+                )}
               </g>
             )
           })}
@@ -164,6 +207,7 @@ function App() {
   const [settings, set] = useState(initial)
   const [seed, setSeed] = useState(String(initial.seed))
   const [busy, setBusy] = useState(true)
+  const [icons, setIcons] = useState(true)
   const [show, setShow] = useState(true)
   const [error, setError] = useState('')
   const [online, setOnline] = useState<boolean>()
@@ -351,6 +395,21 @@ function App() {
               </select>
               <ChevronDown />
             </label>
+            <div role="group" aria-label="Difficulty">
+              Difficulty
+              <div className="seg">
+                {(['easy', 'normal', 'hard'] as const).map((difficulty) => (
+                  <button
+                    key={difficulty}
+                    type="button"
+                    aria-pressed={settings.difficulty === difficulty}
+                    onClick={() => set({ ...settings, difficulty })}
+                  >
+                    {difficulty[0].toUpperCase() + difficulty.slice(1)}
+                  </button>
+                ))}
+              </div>
+            </div>
             <button className="generate">
               {busy ? <LoaderCircle className="spin" /> : <Sparkles />}
               {busy ? 'Generating…' : 'Generate dungeon'}
@@ -391,7 +450,7 @@ function App() {
           </div>
           <div className="canvas">
             {d ? (
-              <MapView key={JSON.stringify(d)} d={d} show={show} />
+              <MapView key={JSON.stringify(d)} d={d} show={show} icons={icons} />
             ) : (
               <p>
                 {busy
@@ -401,10 +460,24 @@ function App() {
             )}
           </div>
           <div className="legend">
-            <span>Entrance</span>
-            <span>Exit</span>
-            <span>Room</span>
+            <button className="role-toggle" onClick={() => setIcons(!icons)}>
+              {icons ? 'Show room IDs' : 'Show roles'}
+            </button>
+            {d && <b>{d.difficulty}</b>}
           </div>
+          {icons && d && (
+            <div className="roles">
+              {Object.entries(symbols).map(([role, [Icon, label, color]]) => {
+                const count = Object.values(d.room_roles).filter((r) => r === role).length
+                return count ? (
+                  <span key={role}>
+                    <Icon size={16} color={color} />
+                    {label} <b>{count}</b>
+                  </span>
+                ) : null
+              })}
+            </div>
+          )}
           <div className="metrics" aria-live="polite">
             {(
               [
