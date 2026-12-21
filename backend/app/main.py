@@ -7,7 +7,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.algorithms.analytics import DungeonMetrics, analyze_dungeon
 from app.algorithms.relaxation import RelaxationLevel
-from app.generators.pipeline import generate_dungeon
+from app.generators.playable import generate_dungeon
+from app.algorithms.floorplan import floorplan
+from app.algorithms.room_roles import Difficulty, Role, classify_rooms
 from app.api_errors import ERROR_RESPONSES, register_error_handlers
 
 app = FastAPI(title="DungeonForge", version="1.0.0")
@@ -18,11 +20,12 @@ register_error_handlers(app)
 class DungeonRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    rooms: int = Field(default=30, ge=2, le=100)
+    rooms: int = Field(default=30, ge=2, le=50)
     max_degree: int = Field(default=4, ge=2, le=4)
     hallway_probability: float = Field(default=0.25, ge=0, le=1)
     # Keep seeds exactly representable by JavaScript numbers.
     seed: int | None = Field(default=None, ge=0, le=2**53 - 1)
+    difficulty: Difficulty = "normal"
     level: Literal["strict", "extended", "relaxed"] = "relaxed"
 
 
@@ -35,6 +38,10 @@ class DungeonResponse(BaseModel):
     shortest_path: list[int]
     metrics: DungeonMetrics
     attempts: int
+    difficulty: Difficulty
+    room_roles: dict[int, Role]
+    key_pairs: dict[int, int] = Field(description="Key mob ID to locked reward ID")
+    positions: dict[int, tuple[int, int]]
 
 
 @app.get("/health")
@@ -61,13 +68,19 @@ def create_dungeon(request: DungeonRequest) -> DungeonResponse:
     edges = sorted((u, v) for u in adj for v in adj[u] if u < v)
     graph = nx.Graph()
     graph.add_edges_from(edges)
+    path = nx.shortest_path(graph, result.entrance, result.exit_room)
+    roles, pairs = classify_rooms(graph, path, result.seed, request.difficulty)
     return DungeonResponse(
+        difficulty=request.difficulty,
+        room_roles=roles,
+        key_pairs=pairs,
+        positions=floorplan(graph),
         seed=result.seed,
         entrance=result.entrance,
         exit_room=result.exit_room,
         rooms=sorted(adj),
         hallways=edges,
-        shortest_path=nx.shortest_path(graph, result.entrance, result.exit_room),
+        shortest_path=path,
         metrics=analyze_dungeon(result),
         attempts=result.attempt_count,
     )
