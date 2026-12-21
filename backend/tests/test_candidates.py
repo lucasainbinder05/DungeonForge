@@ -8,6 +8,7 @@ from app.algorithms.candidates import (
     select_most_constrained,
 )
 from app.models.dungeon import Dungeon
+from app.algorithms.relationships import build_parent_map
 
 
 def make_tree(parents):
@@ -92,8 +93,18 @@ def test_blocked():
     )
 
     assert result == (1, [])
+    
+def test_candidate_limit():
 
-def test_candidate_limit(tree):
+    tree = Dungeon()
+
+    for room in range(5):
+        tree.add_room(room)
+
+    tree.add_hallway(0, 1)
+    tree.add_hallway(0, 2)
+    tree.add_hallway(0, 3)
+    tree.add_hallway(3, 4)
 
     parents = build_parent_map(tree, 0)
 
@@ -113,5 +124,7 @@ def test_candidate_limit(tree):
     )
 
     assert len(unrestricted) >= 2
+
     assert len(restricted) == 1
+
     assert restricted[0] in unrestricted
