@@ -92,3 +92,26 @@ def test_blocked():
     )
 
     assert result == (1, [])
+
+def test_candidate_limit(tree):
+
+    parents = build_parent_map(tree, 0)
+
+    unrestricted = get_candidates(
+        tree,
+        1,
+        parents,
+        4
+    )
+
+    restricted = get_candidates(
+        tree,
+        1,
+        parents,
+        4,
+        limit=1
+    )
+
+    assert len(unrestricted) >= 2
+    assert len(restricted) == 1
+    assert restricted[0] in unrestricted

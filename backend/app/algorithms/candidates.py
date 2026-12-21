@@ -12,15 +12,22 @@ def get_candidates(
     parents: dict[int, int | None],
     exit_room: int,
     max_degree: int = 4,
-    level: RelaxationLevel = RelaxationLevel.STRICT
+    level: RelaxationLevel = RelaxationLevel.STRICT,
+    *,
+    limit: int | None = None
 ) -> list[int]:
     """
     Return structurally eligible and planar hallway destinations
     for a specified room.
+
+    When a limit is supplied, stop after finding that many eligible candidates
     """
 
     if room not in dungeon.adjacency:
         raise ValueError(f"Room {room} does not exist")
+    
+    if limit is not None and limit < 1:
+        raise ValueError("Candidate limit must be positive")
 
     candidates = []
 
@@ -41,6 +48,9 @@ def get_candidates(
             continue
 
         candidates.append(target)
+        
+        if limit is not None and len(candidates) >= limit:
+            break
 
     return sorted(candidates)
 
@@ -90,7 +100,7 @@ def select_most_constrained(
 
     selected_room = dead_ends[0]
     selected_candidates = []
-    minimum_count = float("inf")
+    minimum_count: int | None = None
 
     for room in dead_ends:
 
@@ -100,13 +110,14 @@ def select_most_constrained(
             parents,
             exit_room,
             max_degree,
-            level
+            level,
+            limit=minimum_count
         )
 
         if not candidates:
             return room, []
 
-        if len(candidates) < minimum_count:
+        if minimum_count is None or len(candidates) < minimum_count:
             minimum_count = len(candidates)
             selected_room = room
             selected_candidates = candidates
