@@ -19,7 +19,12 @@ export type Settings = {
   level: 'strict' | 'extended' | 'relaxed'
 }
 
+export type Cut = { room: number; isolated: number[]; blocks_exit: boolean }
+
 export type Dungeon = {
+  insights: { degrees: Record<number, number>; cuts: Cut[]; diameter: number; average_distance: number }
+  run: { nodes_visited: number; backtracks: number; budget_hits: number }
+  generation_ms?: number
   seed: number
   entrance: number
   exit_room: number
@@ -40,16 +45,21 @@ export async function generate(settings: Settings, signal: AbortSignal): Promise
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(settings),
     signal,
+  }).catch((error) => {
+    if (signal.aborted) throw error
+    throw new Error('Could not reach /api/v1/dungeons. Check the API connection and try again.')
   })
   const body = await response.json().catch(() => null)
   if (!response.ok) {
     const detail = body?.detail
     const issue = detail?.issues?.[0]
-    throw new Error(
-      issue
-        ? issue.field + ': ' + issue.message
-        : (detail?.message ?? 'API unavailable. Start the backend on port 8001 and retry.'),
-    )
+    const reason = issue
+      ? issue.field + ': ' + issue.message
+      : detail?.message ?? (typeof detail === 'string' ? detail : undefined)
+    const fallback = response.status === 404 || response.status === 405
+      ? 'Check that this site routes /api/v1/dungeons to FastAPI.'
+      : 'Check the API or proxy logs for this request.'
+    throw new Error('HTTP ' + response.status + ' · ' + (reason || fallback))
   }
   if (
     !Array.isArray(body?.rooms) ||
@@ -59,7 +69,12 @@ export async function generate(settings: Settings, signal: AbortSignal): Promise
   ) {
     throw new Error('Unexpected response from the dungeon API.')
   }
-  if (!body.positions || !body.room_roles || !body.key_pairs)
-    throw new Error('Rebuild the Docker API to enable the new map layout.')
+  const missing = ['insights', 'run', 'positions', 'room_roles', 'key_pairs'].filter(
+    field => body[field] == null,
+  )
+  if (missing.length)
+    throw new Error('API response missing ' + missing.join(', ') + '. Check that the frontend and API versions match.')
+  const ms = response.headers.get('server-timing')?.match(/generation;dur=([0-9.]+)/)
+  if (ms) body.generation_ms = Number(ms[1])
   return body
 }

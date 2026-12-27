@@ -1,0 +1,18 @@
+FROM node:24-bookworm-slim AS web
+WORKDIR /web
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm test && npm run build
+
+FROM python:3.12-slim
+WORKDIR /srv
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=8000
+COPY backend/requirements-api.txt ./
+RUN python -m pip install --no-cache-dir -r requirements-api.txt && python -m pip check
+COPY backend/app/ ./app/
+COPY backend/demo_server.py ./
+COPY --from=web /web/dist ./ui
+USER 10001:10001
+EXPOSE 8000
+CMD ["python", "demo_server.py"]

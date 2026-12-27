@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: dungeonforge
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.demo
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: "off"

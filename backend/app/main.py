@@ -1,11 +1,13 @@
 """Run locally from backend with python -m uvicorn app.main:app --reload."""
+from time import perf_counter
 from typing import Literal
 
 import networkx as nx
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.algorithms.analytics import DungeonMetrics, analyze_dungeon
+from app.algorithms.insights import Insights, analyze_map
 from app.algorithms.relaxation import RelaxationLevel
 from app.generators.playable import generate_dungeon
 from app.algorithms.floorplan import floorplan
@@ -29,7 +31,15 @@ class DungeonRequest(BaseModel):
     level: Literal["strict", "extended", "relaxed"] = "relaxed"
 
 
+class RunStats(BaseModel):
+    nodes_visited: int
+    backtracks: int
+    budget_hits: int
+
+
 class DungeonResponse(BaseModel):
+    insights: Insights
+    run: RunStats
     seed: int = Field(description="Successful seed. Reuse with the same settings to replay.")
     entrance: int
     exit_room: int
@@ -53,9 +63,10 @@ def health() -> dict[str, str]:
     "/api/v1/dungeons",
     responses=ERROR_RESPONSES,
 )
-def create_dungeon(request: DungeonRequest) -> DungeonResponse:
+def create_dungeon(request: DungeonRequest, response: Response) -> DungeonResponse:
     """Generate one validated dungeon."""
 
+    started = perf_counter()
     result = generate_dungeon(
         request.rooms,
         seed=request.seed,
@@ -63,6 +74,8 @@ def create_dungeon(request: DungeonRequest) -> DungeonResponse:
         hallway_probability=request.hallway_probability,
         level=RelaxationLevel[request.level.upper()],
     )
+    elapsed_ms = (perf_counter() - started) * 1000
+    response.headers["Server-Timing"] = f"generation;dur={elapsed_ms:.3f}"
     adj = result.dungeon.adjacency
     # Store each undirected edge once. Stable ordering makes replay predictable.
     edges = sorted((u, v) for u in adj for v in adj[u] if u < v)
@@ -71,6 +84,12 @@ def create_dungeon(request: DungeonRequest) -> DungeonResponse:
     path = nx.shortest_path(graph, result.entrance, result.exit_room)
     roles, pairs = classify_rooms(graph, path, result.seed, request.difficulty)
     return DungeonResponse(
+        insights=analyze_map(result.dungeon, result.entrance, result.exit_room),
+        run=RunStats(
+            nodes_visited=sum(a.nodes_visited for a in result.attempts),
+            backtracks=sum(a.backtracks for a in result.attempts),
+            budget_hits=sum(a.budget_exhausted for a in result.attempts),
+        ),
         difficulty=request.difficulty,
         room_roles=roles,
         key_pairs=pairs,

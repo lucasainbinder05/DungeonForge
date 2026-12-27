@@ -11,6 +11,7 @@ import {
   Tent,
   Gem,
   Hammer,
+  ChartColumn,
   Boxes,
   Castle,
   ChevronDown,
@@ -31,6 +32,7 @@ import {
 import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import { generate, type Settings, type Dungeon, type RoomRole } from './api'
+import { Insights } from './Insights'
 import { layout, W, H } from './layout'
 import './styles.css'
 import './room-roles.css'
@@ -58,7 +60,9 @@ const symbols = {
   boss: [Skull, 'Boss / exit', '#ff867d'],
 } as const satisfies Record<RoomRole, readonly [typeof DoorOpen, string, string]>
 
-function MapView({ d, show, icons }: { d: Dungeon; show: boolean; icons: boolean }) {
+function MapView({ d, show, icons, blocked }: { d: Dungeon; blocked: number | null; show: boolean; icons: boolean }) {
+  const impact = d.insights.cuts.find(c => c.room === blocked)
+  const lost = new Set(impact?.isolated)
   const { pos, widths } = useMemo(() => layout(d), [d])
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
@@ -106,6 +110,7 @@ function MapView({ d, show, icons }: { d: Dungeon; show: boolean; icons: boolean
             const b = pos.get(v)!
             return (
               <line
+                opacity={u === blocked || v === blocked ? 0 : lost.has(u) ? 0.18 : 1}
                 key={key(u, v)}
                 x1={a.x}
                 y1={a.y}
@@ -138,7 +143,8 @@ function MapView({ d, show, icons }: { d: Dungeon; show: boolean; icons: boolean
               <g
                 key={id}
                 transform={`translate(${p.x} ${p.y}) scale(${p.scale})`}
-                className={'node ' + type}
+                opacity={lost.has(id) ? 0.24 : 1}
+                className={'node ' + (id === blocked ? 'blocked' : type)}
               >
                 <title>
                   Room {id} · {label}
@@ -162,7 +168,7 @@ function MapView({ d, show, icons }: { d: Dungeon; show: boolean; icons: boolean
                   stroke="currentColor"
                   strokeWidth="1.8"
                 />
-                {icons ? (
+                {id === blocked ? <text textAnchor="middle" y="5">×</text> : icons ? (
                   <Icon
                     x={-10}
                     y={-10}
@@ -207,6 +213,8 @@ function App() {
   const [settings, set] = useState(initial)
   const [seed, setSeed] = useState(String(initial.seed))
   const [busy, setBusy] = useState(true)
+  const [analysis, setAnalysis] = useState(false)
+  const [blocked, setBlocked] = useState<number | null>(null)
   const [icons, setIcons] = useState(true)
   const [show, setShow] = useState(true)
   const [error, setError] = useState('')
@@ -224,6 +232,7 @@ function App() {
     try {
       const result = await generate(options, controller.signal)
       if (controller !== current.current) return
+      setBlocked(null)
       setDungeon(result)
       setOnline(true)
       setSeed(String(result.seed))
@@ -319,7 +328,13 @@ function App() {
         </nav>
       </header>
       <main>
-        <form
+        <aside className="sidebar">
+          <div className="view-tabs">
+            <button aria-pressed={!analysis} onClick={() => {setBlocked(null); setAnalysis(false)}}><SlidersHorizontal/>Generator</button>
+            <button aria-pressed={analysis} disabled={!d || busy} onClick={() => setAnalysis(true)}><ChartColumn/>Analytics</button>
+          </div>
+          {analysis && d && <Insights d={d} selected={blocked} select={setBlocked} />}
+        <form hidden={analysis}
           onSubmit={(e) => {
             e.preventDefault()
             void load({ ...settings, seed: seed === '' ? null : Number(seed) })
@@ -415,8 +430,9 @@ function App() {
               {busy ? 'Generating…' : 'Generate dungeon'}
             </button>
           </fieldset>
-          {error && <p role="alert">{error}</p>}
+          {d && error && <p role="alert">{error}</p>}
         </form>
+        </aside>
         <section>
           <div className="top">
             <h2>Dungeon map</h2>
@@ -441,7 +457,8 @@ function App() {
             <button
               className="toggle"
               role="switch"
-              aria-checked={show}
+              disabled={blocked !== null}
+              aria-checked={show && blocked === null}
               onClick={() => setShow(!show)}
             >
               Shortest path
@@ -450,12 +467,10 @@ function App() {
           </div>
           <div className="canvas">
             {d ? (
-              <MapView key={JSON.stringify(d)} d={d} show={show} icons={icons} />
+              <MapView key={JSON.stringify(d)} d={d} show={show && blocked === null} icons={icons} blocked={blocked} />
             ) : (
-              <p>
-                {busy
-                  ? 'Generating dungeon…'
-                  : 'Start the Docker API on port 8001 and generate again.'}
+              <p role={busy ? 'status' : 'alert'} style={{maxWidth: 460}}>
+                {busy ? 'Generating dungeon…' : error || 'Choose settings and generate a dungeon.'}
               </p>
             )}
           </div>

@@ -1,0 +1,144 @@
+.sidebar {
+  min-width: 0;
+  align-self: start;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.sidebar form {
+  border: none;
+  border-radius: 0;
+}
+.sidebar form h2 {
+  display: none;
+}
+.view-tabs {
+  display: flex;
+  gap: 6px;
+  background: #0d141e;
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.view-tabs button {
+  flex: 1;
+  gap: 7px;
+  font-size: 13px;
+  padding: 11px 3px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--gray);
+  border-radius: 8px;
+}
+.view-tabs button[aria-pressed='true'] {
+  background: #1a3440;
+  color: var(--mint);
+  border-color: #31535a;
+}
+.insights {
+  padding: 20px;
+  color: var(--gray);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.insights h3 {
+  font-size: 14px;
+  color: #edf4fb;
+  font-weight: 600;
+  margin: 18px 0 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.insights h3:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border: 0;
+}
+.insights h3 span {
+  color: var(--mint);
+  float: right;
+}
+.insights p {
+  margin: 8px 0 10px;
+}
+.insights select {
+  width: 100%;
+  font: inherit;
+  padding: 10px;
+  background: #0a1119;
+  color: #edf4fb;
+  border: 1px solid #344558;
+  border-radius: 7px;
+  appearance: auto;
+}
+.distances {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+}
+.distances strong {
+  display: block;
+  color: var(--mint);
+  font: 21px var(--mono);
+  margin-bottom: 4px;
+}
+.degree-bar {
+  display: grid;
+  grid-template-columns: 48px 1fr 23px;
+  align-items: center;
+  gap: 8px;
+  margin: 7px 0;
+}
+.degree-bar div,
+.degree-bar i {
+  height: 8px;
+  border-radius: 4px;
+  background: #213144;
+}
+.degree-bar i {
+  display: block;
+  background: #68d6ba;
+}
+.degree-bar b,
+.insights dd {
+  color: #e6efff;
+  text-align: right;
+  font: 12px var(--mono);
+  margin: 0;
+}
+.insights dl {
+  margin: 0 0 14px;
+}
+.insights dl div {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 0;
+}
+.impact {
+  background: #211e21;
+  padding: 10px;
+  border-left: 2px solid #ffbb72;
+  margin-top: 10px;
+}
+.impact b {
+  color: #ffca79;
+}
+.impact button {
+  color: var(--mint);
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 12px;
+}
+.node.blocked {
+  color: #ffb060;
+  fill: #542f23;
+}
+.node.blocked text {
+  fill: #ffd2a0;
+}
+@media (max-width: 760px) {
+  .sidebar {
+    width: 100%;
+  }
+}

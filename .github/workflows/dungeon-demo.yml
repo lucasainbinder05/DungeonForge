@@ -1,0 +1,30 @@
+name: DungeonForge full-stack demo
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test the frontend and build the combined image
+        run: docker build -f Dockerfile.demo -t dungeonforge-demo .
+      - name: Exercise the UI and analytics API on one port
+        run: |
+          docker run --rm -d --name forge -p 127.0.0.1:8080:8000 dungeonforge-demo
+          trap 'docker logs forge && docker stop forge' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/health
+          curl -fsS http://127.0.0.1:8080/ | grep -q 'id="root"'
+          curl -fsS -H 'Content-Type: application/json' -d '{"seed":13}' http://127.0.0.1:8080/api/v1/dungeons > map.json
+          python - <<'PY'
+          import json
+          with open("map.json") as f:
+              data = json.load(f)
+          degrees = data["insights"]["degrees"]
+          assert sum(degrees.values()) == len(data["rooms"])
+          assert sum(int(k) * v for k, v in degrees.items()) == 2 * len(data["hallways"])
+          assert data["insights"]["diameter"] >= data["metrics"]["final_steps"]
+          PY
